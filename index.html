@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#E8700A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BhaktiSangita">
+<meta name="description" content="Personal devotional music library">
+<link rel="manifest" href="./manifest.json">
+<title>Bhakti Sangīta</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════ */
+:root {
+  --s: #E8700A;        /* saffron */
+  --g: #C4860B;        /* gold */
+  --t: #F5B942;        /* turmeric */
+  --l: #C25E7A;        /* lotus */
+  --night: #120D04;
+  --earth: #2A1A06;
+  --card: #1E1408;
+  --p: #FDF6E8;        /* parchment */
+  --mu: #8A6A38;       /* muted */
+  --br: rgba(196,134,11,0.16);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bot: env(safe-area-inset-bottom, 0px);
+}
+
+/* ═══════════════════════════════════════
+   RESET & BASE
+═══════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html { height: 100%; overscroll-behavior: none; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--night);
+  color: var(--p);
+  height: 100%;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; }
+input, select, textarea { font-family: inherit; }
+
+/* ═══════════════════════════════════════
+   APP SHELL
+═══════════════════════════════════════ */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  position: relative;
+}
+
+/* Ambient glow */
+.app::before {
+  content: '';
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 0%, rgba(232,112,10,.09) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 50% at 90% 100%, rgba(194,94,122,.06) 0%, transparent 70%);
+}
+
+/* ═══════════════════════════════════════
+   TOP BAR
+═══════════════════════════════════════ */
+.topbar {
+  position: relative; z-index: 50;
+  padding: calc(var(--safe-top) + 12px) 16px 12px;
+  background: linear-gradient(180deg, rgba(18,13,4,0.98) 0%, rgba(18,13,4,0.92) 100%);
+  border-bottom: 1px solid var(--br);
+  display: flex; align-items: center; gap: 12px;
+  flex-shrink: 0;
+}
+.topbar-logo { display: flex; align-items: center; gap: 9px; flex: 1; }
+.topbar-icon { font-size: 26px; line-height: 1; }
+.topbar-name { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--t); }
+.topbar-sub  { font-family: 'Noto Sans Devanagari', sans-serif; font-size: 9px; color: var(--mu); letter-spacing: .1em; text-transform: uppercase; }
+.btn-add {
+  background: linear-gradient(135deg, var(--s), var(--g));
+  color: #fff; border: none; padding: 9px 16px;
+  border-radius: 22px; font-size: 13px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  box-shadow: 0 2px 12px rgba(232,112,10,.35);
+  transition: transform .15s, box-shadow .15s;
+  display: flex; align-items: center; gap: 5px;
+}
+.btn-add:active { transform: scale(.96); box-shadow: 0 1px 6px rgba(232,112,10,.2); }
+
+/* ═══════════════════════════════════════
+   FILTER PILLS (horizontal scroll)
+═══════════════════════════════════════ */
+.filter-bar {
+  position: relative; z-index: 40;
+  display: flex; gap: 7px;
+  padding: 10px 16px;
+  overflow-x: auto; flex-shrink: 0;
+  background: rgba(18,13,4,.88);
+  border-bottom: 1px solid var(--br);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.filter-bar::-webkit-scrollbar { display: none; }
+.pill {
+  padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500;
+  border: 1px solid rgba(253,246,232,.15); color: rgba(253,246,232,.5);
+  background: transparent; cursor: pointer; white-space: nowrap; transition: .15s;
+  flex-shrink: 0;
+}
+.pill:active, .pill.on { color: var(--t); border-color: var(--s); background: rgba(232,112,10,.14); }
+.pill[data-cat="all"].on   { background: rgba(232,112,10,.18); }
+.pill[data-mood="slow"].on { border-color: #5B7DC4; color: #8EB4FF; background: rgba(91,125,196,.16); }
+.pill[data-mood="morning"].on { border-color: #C4A020; color: #F5C842; background: rgba(196,160,32,.14); }
+.pill[data-mood="evening"].on { border-color: #9A50AA; color: #DDA0DD; background: rgba(154,80,170,.16); }
+.pill[data-mood="ecstatic"].on { border-color: #CC4040; color: #FF9090; background: rgba(204,64,64,.14); }
+.pill[data-mood="meditation"].on { border-color: #5A9A5A; color: #8FCC8F; background: rgba(90,154,90,.14); }
+
+/* ═══════════════════════════════════════
+   SEARCH
+═══════════════════════════════════════ */
+.search-wrap {
+  position: relative; z-index: 40;
+  padding: 8px 16px;
+  background: rgba(18,13,4,.82);
+  flex-shrink: 0;
+}
+.search-input {
+  width: 100%;
+  background: rgba(253,246,232,.07);
+  border: 1px solid var(--br);
+  color: var(--p);
+  padding: 9px 14px 9px 36px;
+  border-radius: 22px; font-size: 14px; outline: none;
+}
+.search-input::placeholder { color: rgba(253,246,232,.3); }
+.search-ico { position: absolute; left: 27px; top: 50%; transform: translateY(-50%); font-size: 14px; opacity: .35; pointer-events: none; }
+
+/* ═══════════════════════════════════════
+   TRACK LIST (scrollable)
+═══════════════════════════════════════ */
+.track-list {
+  flex: 1; overflow-y: auto; padding: 12px 14px 120px;
+  position: relative; z-index: 1;
+  -webkit-overflow-scrolling: touch;
+}
+.section-head {
+  font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--mu); margin: 8px 2px 10px; display: flex; align-items: center; justify-content: space-between;
+}
+.section-count { font-weight: 400; font-size: 10px; }
+
+/* ── TRACK CARD ── */
+.track-card {
+  background: linear-gradient(145deg, rgba(30,20,8,.95), rgba(18,13,4,.98));
+  border: 1px solid var(--br); border-radius: 14px;
+  margin-bottom: 10px; overflow: hidden;
+  display: flex; align-items: stretch;
+  transition: border-color .2s, box-shadow .2s;
+  position: relative;
+}
+.track-card:active { transform: scale(.99); }
+.track-card.playing { border-color: rgba(232,112,10,.6); box-shadow: 0 0 16px rgba(232,112,10,.18); }
+
+/* mood accent bar */
+.track-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 14px 0 0 14px;
+}
+.track-card[data-mood="festival"]::before   { background: linear-gradient(180deg, var(--s), var(--t)); }
+.track-card[data-mood="slow"]::before       { background: linear-gradient(180deg, #5B7DC4, #8EB4FF); }
+.track-card[data-mood="morning"]::before    { background: linear-gradient(180deg, #C4A020, #F5C842); }
+.track-card[data-mood="evening"]::before    { background: linear-gradient(180deg, #9A50AA, #DDA0DD); }
+.track-card[data-mood="ecstatic"]::before   { background: linear-gradient(180deg, #CC4040, #FF9090); }
+.track-card[data-mood="meditation"]::before { background: linear-gradient(180deg, #5A9A5A, #8FCC8F); }
+
+/* thumbnail */
+.track-thumb {
+  width: 72px; height: 72px; flex-shrink: 0; margin: 10px 0 10px 10px;
+  border-radius: 8px; object-fit: cover; background: var(--earth);
+  display: flex; align-items: center; justify-content: center; font-size: 28px;
+}
+.track-thumb img { width: 72px; height: 72px; border-radius: 8px; object-fit: cover; display: block; }
+
+/* info */
+.track-info { flex: 1; padding: 11px 8px 11px 12px; min-width: 0; }
+.track-title { font-family: 'Playfair Display', serif; font-size: 14px; color: var(--p); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-dev   { font-family: 'Noto Sans Devanagari', sans-serif; font-size: 11px; color: var(--mu); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-singer { font-size: 11px; color: var(--mu); margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.track-singer span { color: rgba(253,246,232,.45); }
+.track-tags { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+.tag { font-size: 9px; padding: 2px 7px; border-radius: 9px; font-weight: 500; letter-spacing: .02em; }
+.tag-cat  { background: rgba(196,134,11,.15); color: var(--g); border: 1px solid rgba(196,134,11,.2); }
+.tag-mood-festival   { background: rgba(232,112,10,.14); color: #F5A855; border: 1px solid rgba(232,112,10,.25); }
+.tag-mood-slow       { background: rgba(91,125,196,.14); color: #8EB4FF; border: 1px solid rgba(91,125,196,.25); }
+.tag-mood-morning    { background: rgba(196,160,32,.14); color: #F5C842; border: 1px solid rgba(196,160,32,.25); }
+.tag-mood-evening    { background: rgba(154,80,170,.14); color: #DDA0DD; border: 1px solid rgba(154,80,170,.25); }
+.tag-mood-ecstatic   { background: rgba(204,64,64,.14); color: #FF9090; border: 1px solid rgba(204,64,64,.25); }
+.tag-mood-meditation { background: rgba(90,154,90,.14); color: #8FCC8F; border: 1px solid rgba(90,154,90,.25); }
+
+/* play button */
+.track-play {
+  width: 52px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+}
+.play-circle {
+  width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+  background: linear-gradient(135deg, #FF0000, #CC0000);
+  color: #fff; box-shadow: 0 2px 10px rgba(255,0,0,.3); transition: transform .15s;
+}
+.play-circle:active { transform: scale(.9); }
+.play-circle.no-link { background: rgba(255,255,255,.07); color: rgba(253,246,232,.25); box-shadow: none; cursor: not-allowed; }
+
+/* delete swipe hint */
+.del-track {
+  position: absolute; top: 8px; right: 56px; width: 24px; height: 24px;
+  border-radius: 50%; border: none; background: rgba(200,50,50,.15);
+  color: rgba(255,100,100,.4); font-size: 11px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity .2s;
+}
+.track-card:hover .del-track, .track-card:focus-within .del-track { opacity: 1; }
+
+/* empty */
+.empty-state { text-align: center; padding: 60px 30px; }
+.empty-icon  { font-size: 52px; margin-bottom: 14px; }
+.empty-title { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--t); margin-bottom: 8px; }
+.empty-sub   { font-size: 13px; color: var(--mu); line-height: 1.6; }
+
+/* ═══════════════════════════════════════
+   BOTTOM NAV
+═══════════════════════════════════════ */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 60;
+  background: rgba(18,13,4,.97);
+  border-top: 1px solid var(--br);
+  display: flex;
+  padding-bottom: var(--safe-bot);
+  backdrop-filter: blur(12px);
+}
+.nav-tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  padding: 10px 8px 8px; cursor: pointer; border: none; background: transparent;
+  color: rgba(253,246,232,.38); font-size: 10px; gap: 3px; transition: color .15s;
+}
+.nav-tab .nav-ic { font-size: 20px; line-height: 1; }
+.nav-tab.active, .nav-tab:active { color: var(--t); }
+.nav-tab.active .nav-ic { filter: drop-shadow(0 0 4px rgba(245,185,66,.4)); }
+
+/* ═══════════════════════════════════════
+   PAGES
+═══════════════════════════════════════ */
+.page { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+.page.active { display: flex; }
+
+/* ── SINGERS PAGE ── */
+.singer-grid {
+  flex: 1; overflow-y: auto; padding: 14px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+.singer-card {
+  background: linear-gradient(145deg, var(--card), var(--night));
+  border: 1px solid var(--br); border-radius: 14px; padding: 18px 14px;
+  text-align: center; cursor: pointer; transition: border-color .2s;
+}
+.singer-card:active { border-color: var(--s); }
+.singer-av {
+  width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 10px;
+  background: linear-gradient(135deg, var(--s), var(--l));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; font-weight: 700; color: #fff;
+}
+.singer-card-name { font-family: 'Playfair Display', serif; font-size: 13px; color: var(--p); line-height: 1.3; }
+.singer-card-cnt  { font-size: 11px; color: var(--mu); margin-top: 4px; }
+
+/* ── STATS PAGE ── */
+.stats-page { flex: 1; overflow-y: auto; padding: 14px; -webkit-overflow-scrolling: touch; }
+.stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.stat-card {
+  background: linear-gradient(145deg, var(--card), var(--night));
+  border: 1px solid var(--br); border-radius: 14px; padding: 18px 14px;
+}
+.stat-n { font-family: 'Playfair Display', serif; font-size: 30px; color: var(--t); }
+.stat-l { font-size: 11px; color: var(--mu); letter-spacing: .06em; text-transform: uppercase; margin-top: 3px; }
+.mood-bar-wrap { margin-top: 14px; }
+.mood-bar-label { font-size: 12px; color: var(--mu); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.mood-bar-bg { height: 7px; background: rgba(255,255,255,.07); border-radius: 4px; overflow: hidden; margin-bottom: 8px; }
+.mood-bar-fill { height: 100%; border-radius: 4px; }
+
+/* ═══════════════════════════════════════
+   ADD SHEET (bottom sheet modal)
+═══════════════════════════════════════ */
+.sheet-overlay {
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.7);
+  opacity: 0; pointer-events: none; transition: opacity .25s;
+}
+.sheet-overlay.open { opacity: 1; pointer-events: all; }
+.sheet {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 201;
+  background: linear-gradient(180deg, #2A1C08 0%, #1A1208 100%);
+  border-top: 1px solid rgba(196,134,11,.3);
+  border-radius: 20px 20px 0 0;
+  padding: 0 0 calc(var(--safe-bot) + 16px);
+  transform: translateY(100%); transition: transform .3s cubic-bezier(.32,0,.67,0);
+  max-height: 92dvh; display: flex; flex-direction: column;
+}
+.sheet-overlay.open .sheet { transform: translateY(0); transition-timing-function: cubic-bezier(.33,1,.68,1); }
+.sheet-handle { width: 36px; height: 4px; background: rgba(255,255,255,.15); border-radius: 2px; margin: 12px auto 16px; flex-shrink: 0; }
+.sheet-title { font-family: 'Playfair Display', serif; font-size: 18px; color: var(--t); padding: 0 20px 14px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; border-bottom: 1px solid var(--br); }
+.sheet-close { font-size: 18px; opacity: .4; cursor: pointer; line-height: 1; }
+.sheet-close:active { opacity: 1; }
+.sheet-body { flex: 1; overflow-y: auto; padding: 16px 20px; -webkit-overflow-scrolling: touch; }
+
+/* AI AGENT UI */
+.agent-box {
+  background: rgba(232,112,10,.08); border: 1px solid rgba(232,112,10,.2);
+  border-radius: 14px; padding: 16px; margin-bottom: 16px;
+}
+.agent-title { font-size: 12px; font-weight: 600; color: var(--t); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+.agent-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--s); }
+.agent-dot.pulse { animation: pulse 1.4s infinite; }
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.35;transform:scale(.7)} }
+.agent-status { font-size: 12px; color: var(--mu); min-height: 18px; }
+.agent-status.ok  { color: #8FCC8F; }
+.agent-status.err { color: #FF9090; }
+.agent-status.loading { color: var(--t); }
+.agent-thumb { width: 100%; border-radius: 10px; margin-top: 10px; display: none; object-fit: cover; max-height: 120px; }
+
+/* FORM */
+.fg { margin-bottom: 13px; }
+.fl { display: block; font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); margin-bottom: 5px; }
+.fi, .fsel {
+  width: 100%; background: rgba(253,246,232,.06); border: 1px solid var(--br);
+  color: var(--p); padding: 11px 14px; border-radius: 10px; font-size: 14px;
+  outline: none; transition: border-color .15s;
+}
+.fi:focus, .fsel:focus { border-color: rgba(196,134,11,.55); }
+.fsel option { background: #2A1C08; color: var(--p); }
+.frow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.yt-input-wrap { position: relative; }
+.yt-clear { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: rgba(253,246,232,.35); font-size: 16px; cursor: pointer; line-height: 1; }
+.btn-save {
+  width: 100%; padding: 13px; border-radius: 12px; border: none; cursor: pointer;
+  background: linear-gradient(135deg, var(--s), var(--g));
+  color: #fff; font-size: 15px; font-weight: 600; margin-top: 4px;
+  box-shadow: 0 4px 16px rgba(232,112,10,.3); transition: opacity .2s, transform .15s;
+}
+.btn-save:active { opacity: .9; transform: scale(.98); }
+
+/* ═══════════════════════════════════════
+   TOAST
+═══════════════════════════════════════ */
+#toast {
+  position: fixed; bottom: calc(var(--safe-bot) + 72px); left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: linear-gradient(135deg, var(--s), var(--g));
+  color: #fff; padding: 11px 22px; border-radius: 24px; font-size: 13px; font-weight: 500;
+  z-index: 999; opacity: 0; pointer-events: none; transition: .3s; white-space: nowrap;
+  box-shadow: 0 4px 20px rgba(232,112,10,.4);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ═══════════════════════════════════════
+   INSTALL BANNER
+═══════════════════════════════════════ */
+#installBanner {
+  display: none; position: fixed; top: calc(var(--safe-top) + 70px); left: 14px; right: 14px;
+  background: linear-gradient(135deg, #2A1C08, #1A1208);
+  border: 1px solid rgba(196,134,11,.35); border-radius: 14px;
+  padding: 14px 16px; z-index: 80; box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  flex-direction: column; gap: 10px;
+}
+#installBanner.visible { display: flex; }
+.install-text { font-size: 13px; color: var(--p); line-height: 1.5; }
+.install-text strong { color: var(--t); }
+.install-actions { display: flex; gap: 8px; }
+.btn-install { flex: 1; padding: 9px; border-radius: 10px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; background: linear-gradient(135deg, var(--s), var(--g)); color: #fff; }
+.btn-install-dismiss { padding: 9px 14px; border-radius: 10px; border: 1px solid var(--br); background: transparent; color: var(--mu); font-size: 13px; cursor: pointer; }
+
+::-webkit-scrollbar { width: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">
+      <div class="topbar-icon">🪗</div>
+      <div>
+        <div class="topbar-name">Bhakti Sangīta</div>
+        <div class="topbar-sub">भक्ति संगीत</div>
+      </div>
+    </div>
+    <button class="btn-add" onclick="openSheet()">＋ Add</button>
+  </div>
+
+  <!-- INSTALL BANNER (shows on desktop / when installable) -->
+  <div id="installBanner">
+    <div class="install-text">📲 <strong>Install as an App!</strong> Add to your home screen for offline access — works like a real APK.</div>
+    <div class="install-actions">
+      <button class="btn-install" id="btnInstall" onclick="installApp()">Install Now</button>
+      <button class="btn-install-dismiss" onclick="dismissInstall()">Later</button>
+    </div>
+  </div>
+
+  <!-- PAGE: LIBRARY -->
+  <div class="page active" id="page-library">
+    <!-- Filter pills -->
+    <div class="filter-bar" id="filterBar">
+      <button class="pill on" data-cat="all"    onclick="setCat('all',this)">🎵 All</button>
+      <button class="pill" data-cat="kirtan"     onclick="setCat('kirtan',this)">🕉️ Kīrtan</button>
+      <button class="pill" data-cat="bhajan"     onclick="setCat('bhajan',this)">🪔 Bhajan</button>
+      <button class="pill" data-cat="aarti"      onclick="setCat('aarti',this)">🔥 Āratī</button>
+      <button class="pill" data-cat="prayer"     onclick="setCat('prayer',this)">🙏 Prayers</button>
+      <span style="width:1px;background:var(--br);flex-shrink:0;margin:0 3px"></span>
+      <button class="pill" data-mood="festival"  onclick="toggleMood('festival',this)">🎉 Festival</button>
+      <button class="pill" data-mood="slow"      onclick="toggleMood('slow',this)">🌙 Slow</button>
+      <button class="pill" data-mood="morning"   onclick="toggleMood('morning',this)">🌅 Morning</button>
+      <button class="pill" data-mood="evening"   onclick="toggleMood('evening',this)">🌆 Evening</button>
+      <button class="pill" data-mood="ecstatic"  onclick="toggleMood('ecstatic',this)">⚡ Ecstatic</button>
+      <button class="pill" data-mood="meditation" onclick="toggleMood('meditation',this)">🧘 Japa</button>
+    </div>
+    <!-- Search -->
+    <div class="search-wrap">
+      <span class="search-ico">🔍</span>
+      <input class="search-input" id="searchQ" type="search" placeholder="Search tracks, singers…" oninput="renderLibrary()">
+    </div>
+    <!-- Track list -->
+    <div class="track-list" id="trackList"></div>
+  </div>
+
+  <!-- PAGE: SINGERS -->
+  <div class="page" id="page-singers">
+    <div class="topbar" style="position:relative;padding-top:12px">
+      <div class="topbar-logo"><div style="font-size:13px;font-weight:600;color:var(--t)">Singers</div></div>
+    </div>
+    <div class="singer-grid" id="singerGrid"></div>
+  </div>
+
+  <!-- PAGE: STATS -->
+  <div class="page" id="page-stats">
+    <div class="topbar" style="position:relative;padding-top:12px">
+      <div class="topbar-logo"><div style="font-size:13px;font-weight:600;color:var(--t)">Library Stats</div></div>
+    </div>
+    <div class="stats-page" id="statsPage"></div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-tab active" id="tab-library" onclick="switchTab('library')">
+      <span class="nav-ic">🎵</span>Library
+    </button>
+    <button class="nav-tab" id="tab-singers" onclick="switchTab('singers')">
+      <span class="nav-ic">👤</span>Singers
+    </button>
+    <button class="nav-tab" id="tab-stats" onclick="switchTab('stats')">
+      <span class="nav-ic">📊</span>Stats
+    </button>
+  </nav>
+
+</div><!-- .app -->
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ADD SHEET -->
+<div class="sheet-overlay" id="sheetOverlay" onclick="closeSheetOutside(event)">
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">
+      Add Track
+      <span class="sheet-close" onclick="closeSheet()">✕</span>
+    </div>
+    <div class="sheet-body">
+
+      <!-- AI AGENT BOX -->
+      <div class="agent-box">
+        <div class="agent-title">
+          <div class="agent-dot" id="agentDot"></div>
+          🤖 AI Agent — Paste YouTube Link
+        </div>
+        <div class="fg" style="margin-bottom:8px">
+          <div class="yt-input-wrap">
+            <input class="fi" id="fYT" type="url" inputmode="url" placeholder="https://youtube.com/watch?v=..." oninput="onYT(this.value)">
+            <button class="yt-clear" onclick="clearYT()" title="Clear">✕</button>
+          </div>
+        </div>
+        <img class="agent-thumb" id="agentThumb" src="" alt="">
+        <div class="agent-status" id="agentStatus">Paste a YouTube link — I'll auto-fill everything for you.</div>
+      </div>
+
+      <!-- FORM FIELDS -->
+      <div class="fg">
+        <label class="fl">Track Title</label>
+        <input class="fi" id="fTitle" type="text" placeholder="Auto-filled from YouTube">
+      </div>
+      <div class="fg">
+        <label class="fl">Devanāgarī / Marathi (optional)</label>
+        <input class="fi" id="fDev" type="text" placeholder="हरे कृष्ण महामंत्र">
+      </div>
+      <div class="frow">
+        <div class="fg">
+          <label class="fl">Category</label>
+          <select class="fsel" id="fCat">
+            <option value="kirtan">Hare Kṛṣṇa Kīrtan</option>
+            <option value="bhajan">Bhajan</option>
+            <option value="aarti">Āratī</option>
+            <option value="prayer">Prayers & Stotras</option>
+          </select>
+        </div>
+        <div class="fg">
+          <label class="fl">Mood</label>
+          <select class="fsel" id="fMood">
+            <option value="festival">🎉 Festival</option>
+            <option value="slow">🌙 Slow</option>
+            <option value="morning">🌅 Morning</option>
+            <option value="evening">🌆 Evening</option>
+            <option value="ecstatic">⚡ Ecstatic</option>
+            <option value="meditation">🧘 Japa</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg">
+        <label class="fl">Singer / Group</label>
+        <input class="fi" id="fSinger" type="text" placeholder="Auto-filled or type name">
+      </div>
+      <div class="fg">
+        <label class="fl">Album / Event (optional)</label>
+        <input class="fi" id="fAlbum" type="text" placeholder="Ratha Yātrā 2025">
+      </div>
+
+      <button class="btn-save" onclick="saveTrack()">🙏 Add to Library</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════
+const STORE = 'bhaktiPWA_v1';
+let tracks = [];
+let activeCat = 'all';
+let activeMoods = new Set();
+let deferredInstall = null;
+
+const SEEDS = [
+  {id:1,title:"Hare Kṛṣṇa Mahāmantra",devanagari:"हरे कृष्ण महामंत्र",category:"kirtan",mood:"ecstatic",singer:"Indradyumna Swami",album:"Festival Kirtan",yt:"https://www.youtube.com/watch?v=97HG3UQfSRo",thumb:"https://img.youtube.com/vi/97HG3UQfSRo/mqdefault.jpg"},
+  {id:2,title:"Jaya Rādhā Mādhava",devanagari:"जय राधा माधव",category:"bhajan",mood:"slow",singer:"Śrīla Prabhupāda",album:"Original Recordings",yt:"https://www.youtube.com/watch?v=5MZn3i5JoC4",thumb:"https://img.youtube.com/vi/5MZn3i5JoC4/mqdefault.jpg"},
+  {id:3,title:"Govinda Ādi Puruṣam",devanagari:"गोविंदम् आदि पुरुषम्",category:"prayer",mood:"morning",singer:"Yamunā Devī Dāsī",album:"Maṅgala Āratī",yt:"https://www.youtube.com/watch?v=7F_hE7w8E8I",thumb:"https://img.youtube.com/vi/7F_hE7w8E8I/mqdefault.jpg"},
+  {id:4,title:"Śrī Kṛṣṇa Caitanya Kīrtan",devanagari:"श्री कृष्ण चैतन्य",category:"kirtan",mood:"festival",singer:"Aindra Prabhu",album:"Vṛndāvana 108",yt:"https://www.youtube.com/watch?v=vH8LXXSApvk",thumb:"https://img.youtube.com/vi/vH8LXXSApvk/mqdefault.jpg"},
+  {id:5,title:"Nṛsiṁha Praṇāma",devanagari:"नृसिंह प्रणाम",category:"prayer",mood:"morning",singer:"Temple Devotees",album:"Maṅgala Āratī",yt:"https://www.youtube.com/watch?v=example5",thumb:""},
+];
+
+// ═══════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════
+function init() {
+  const s = localStorage.getItem(STORE);
+  tracks = s ? JSON.parse(s) : SEEDS.map(t=>({...t}));
+  if (!s) persist();
+  renderLibrary();
+  registerSW();
+}
+
+function persist() { localStorage.setItem(STORE, JSON.stringify(tracks)); }
+
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(()=>{});
+  }
+}
+
+// ═══════════════════════════════════════
+// TAB SWITCHING
+// ═══════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + tab).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'singers') renderSingers();
+  if (tab === 'stats')   renderStats();
+}
+
+// ═══════════════════════════════════════
+// LIBRARY RENDER
+// ═══════════════════════════════════════
+const CL = {kirtan:'Kīrtan', bhajan:'Bhajan', aarti:'Āratī', prayer:'Prayer'};
+const ML = {festival:'🎉 Festival', slow:'🌙 Slow', morning:'🌅 Morning', evening:'🌆 Evening', ecstatic:'⚡ Ecstatic', meditation:'🧘 Japa'};
+
+function renderLibrary() {
+  const q = (document.getElementById('searchQ').value || '').toLowerCase();
+  const fil = tracks.filter(t => {
+    if (activeCat !== 'all' && t.category !== activeCat) return false;
+    if (activeMoods.size > 0 && !activeMoods.has(t.mood)) return false;
+    if (q && !t.title.toLowerCase().includes(q) && !(t.singer||'').toLowerCase().includes(q) && !(t.devanagari||'').includes(q)) return false;
+    return true;
+  });
+
+  const list = document.getElementById('trackList');
+  if (!fil.length) {
+    list.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">🎵</div>
+      <div class="empty-title">No tracks yet</div>
+      <div class="empty-sub">Tap <strong style="color:var(--t)">＋ Add</strong> above,<br>paste a YouTube link,<br>and the AI fills everything in.</div>
+    </div>`;
+    return;
+  }
+
+  const head = `<div class="section-head"><span>${activeCat==='all'?'All Tracks':CL[activeCat]}</span><span class="section-count">${fil.length} track${fil.length!==1?'s':''}</span></div>`;
+
+  list.innerHTML = head + fil.map(t => {
+    const ini = (t.singer||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const hasYT = !!ytId(t.yt||'');
+    const thumb = t.thumb || '';
+    return `<div class="track-card" data-mood="${t.mood}" data-id="${t.id}">
+      <button class="del-track" onclick="delTrack(${t.id},event)" aria-label="Remove">✕</button>
+      ${thumb ? `<div class="track-thumb"><img src="${thumb}" alt="" onerror="this.parentElement.textContent='🎵'"></div>`
+               : `<div class="track-thumb">🎵</div>`}
+      <div class="track-info">
+        <div class="track-title">${t.title}</div>
+        ${t.devanagari ? `<div class="track-dev">${t.devanagari}</div>` : ''}
+        <div class="track-singer"><span>🎤</span> ${t.singer||'Unknown'}${t.album?` · ${t.album}`:''}</div>
+        <div class="track-tags">
+          <span class="tag tag-cat">${CL[t.category]||t.category}</span>
+          <span class="tag tag-mood-${t.mood}">${ML[t.mood]||t.mood}</span>
+        </div>
+      </div>
+      <div class="track-play">
+        <button class="play-circle${!hasYT?' no-link':''}"
+          onclick="${hasYT?`playYT('${t.yt}')`:`showToast('No YouTube link saved')`}"
+          aria-label="Play on YouTube">▶</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════
+// SINGERS PAGE
+// ═══════════════════════════════════════
+function renderSingers() {
+  const singers = [...new Set(tracks.map(t=>t.singer).filter(Boolean))];
+  const grid = document.getElementById('singerGrid');
+  if (!singers.length) {
+    grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:50px 20px;color:var(--mu)">No singers yet. Add tracks first.</div>`;
+    return;
+  }
+  grid.innerHTML = singers.map(s => {
+    const ini = s.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    const cnt = tracks.filter(t=>t.singer===s).length;
+    return `<div class="singer-card" onclick="filterBySinger('${s}')">
+      <div class="singer-av">${ini}</div>
+      <div class="singer-card-name">${s}</div>
+      <div class="singer-card-cnt">${cnt} track${cnt!==1?'s':''}</div>
+    </div>`;
+  }).join('');
+}
+
+function filterBySinger(name) {
+  switchTab('library');
+  document.getElementById('searchQ').value = name;
+  renderLibrary();
+  showToast(`Showing tracks by ${name}`);
+}
+
+// ═══════════════════════════════════════
+// STATS PAGE
+// ═══════════════════════════════════════
+function renderStats() {
+  const singers = new Set(tracks.map(t=>t.singer).filter(Boolean)).size;
+  const withYT  = tracks.filter(t=>ytId(t.yt||'')).length;
+  const moodCounts = {};
+  tracks.forEach(t => { moodCounts[t.mood] = (moodCounts[t.mood]||0)+1; });
+  const maxM = Math.max(1,...Object.values(moodCounts));
+  const moodColors = {festival:'#E8700A',slow:'#5B7DC4',morning:'#C4A020',evening:'#9A50AA',ecstatic:'#CC4040',meditation:'#5A9A5A'};
+
+  document.getElementById('statsPage').innerHTML = `
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-n">${tracks.length}</div><div class="stat-l">Total Tracks</div></div>
+      <div class="stat-card"><div class="stat-n">${singers}</div><div class="stat-l">Singers</div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-n">${withYT}</div><div class="stat-l">YouTube Linked</div></div>
+      <div class="stat-card"><div class="stat-n">${new Set(tracks.map(t=>t.category)).size}</div><div class="stat-l">Categories</div></div>
+    </div>
+    <div class="stat-card" style="margin-bottom:10px">
+      <div class="stat-l" style="margin-bottom:12px">Tracks by Mood</div>
+      <div class="mood-bar-wrap">
+        ${Object.entries(ML).map(([k,v])=>`
+          <div class="mood-bar-label"><span>${v}</span><span>${moodCounts[k]||0}</span></div>
+          <div class="mood-bar-bg"><div class="mood-bar-fill" style="width:${((moodCounts[k]||0)/maxM*100)}%;background:${moodColors[k]}"></div></div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-l" style="margin-bottom:10px">Tracks by Category</div>
+      ${['kirtan','bhajan','aarti','prayer'].map(c=>{
+        const cnt=tracks.filter(t=>t.category===c).length;
+        return `<div class="mood-bar-label"><span>${CL[c]}</span><span>${cnt}</span></div>
+        <div class="mood-bar-bg"><div class="mood-bar-fill" style="width:${(cnt/Math.max(1,tracks.length)*100)}%;background:var(--s)"></div></div>`;
+      }).join('')}
+    </div>`;
+}
+
+// ═══════════════════════════════════════
+// FILTERS
+// ═══════════════════════════════════════
+function setCat(cat, el) {
+  activeCat = cat;
+  document.querySelectorAll('[data-cat]').forEach(p => p.classList.remove('on'));
+  el.classList.add('on');
+  renderLibrary();
+}
+
+function toggleMood(mood, el) {
+  if (activeMoods.has(mood)) { activeMoods.delete(mood); el.classList.remove('on'); }
+  else { activeMoods.add(mood); el.classList.add('on'); }
+  renderLibrary();
+}
+
+// ═══════════════════════════════════════
+// PLAY
+// ═══════════════════════════════════════
+function playYT(url) {
+  window.open(url, '_blank');
+  showToast('Opening in YouTube ▶');
+}
+
+// ═══════════════════════════════════════
+// DELETE
+// ═══════════════════════════════════════
+function delTrack(id, e) {
+  e.stopPropagation();
+  tracks = tracks.filter(t => t.id !== id);
+  persist(); renderLibrary();
+  showToast('Track removed');
+}
+
+// ═══════════════════════════════════════
+// YOUTUBE ID & AUTO-FETCH
+// ═══════════════════════════════════════
+function ytId(url) {
+  if (!url) return null;
+  const m = url.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+let fetchTimer = null;
+function onYT(val) {
+  clearTimeout(fetchTimer);
+  const id = ytId(val.trim());
+  const dot = document.getElementById('agentDot');
+  const status = document.getElementById('agentStatus');
+  const thumb = document.getElementById('agentThumb');
+  if (!id) {
+    dot.classList.remove('pulse');
+    status.className = 'agent-status';
+    status.textContent = 'Paste a YouTube link — I\'ll auto-fill everything for you.';
+    thumb.style.display = 'none';
+    return;
+  }
+  dot.classList.add('pulse');
+  status.className = 'agent-status loading';
+  status.textContent = '⏳ Fetching video details from YouTube…';
+  fetchTimer = setTimeout(() => fetchYT(val.trim(), id), 700);
+}
+
+async function fetchYT(url, id) {
+  const dot    = document.getElementById('agentDot');
+  const status = document.getElementById('agentStatus');
+  const thumb  = document.getElementById('agentThumb');
+  try {
+    const r = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${id}&format=json`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    // Auto-fill fields
+    if (!document.getElementById('fTitle').value)  document.getElementById('fTitle').value  = d.title || '';
+    if (!document.getElementById('fSinger').value) document.getElementById('fSinger').value = d.author_name || '';
+    // Thumbnail
+    thumb.src = `https://img.youtube.com/vi/${id}/mqdefault.jpg`;
+    thumb.style.display = 'block';
+    dot.classList.remove('pulse');
+    status.className = 'agent-status ok';
+    status.textContent = `✓ Found: "${d.title}" by ${d.author_name}`;
+  } catch {
+    dot.classList.remove('pulse');
+    status.className = 'agent-status err';
+    status.textContent = '✗ Could not fetch — please type the title manually.';
+    thumb.style.display = 'none';
+  }
+}
+
+function clearYT() {
+  document.getElementById('fYT').value = '';
+  document.getElementById('agentThumb').style.display = 'none';
+  document.getElementById('agentStatus').className = 'agent-status';
+  document.getElementById('agentStatus').textContent = 'Paste a YouTube link — I\'ll auto-fill everything for you.';
+  document.getElementById('agentDot').classList.remove('pulse');
+}
+
+// ═══════════════════════════════════════
+// SAVE TRACK
+// ═══════════════════════════════════════
+function saveTrack() {
+  const title  = document.getElementById('fTitle').value.trim();
+  const ytRaw  = document.getElementById('fYT').value.trim();
+  if (!title) { showToast('Please enter a track title'); return; }
+  const vid = ytId(ytRaw);
+  if (ytRaw && !vid) { showToast('YouTube link not recognised'); return; }
+  const thumb = vid ? `https://img.youtube.com/vi/${vid}/mqdefault.jpg` : '';
+  tracks.unshift({
+    id:         Date.now(),
+    title,
+    devanagari: document.getElementById('fDev').value.trim(),
+    category:   document.getElementById('fCat').value,
+    mood:       document.getElementById('fMood').value,
+    singer:     document.getElementById('fSinger').value.trim() || 'Unknown',
+    album:      document.getElementById('fAlbum').value.trim(),
+    yt:         ytRaw,
+    thumb,
+  });
+  persist();
+  closeSheet();
+  renderLibrary();
+  showToast('Track added! Hare Kṛṣṇa 🙏');
+}
+
+// ═══════════════════════════════════════
+// SHEET MODAL
+// ═══════════════════════════════════════
+function openSheet()  { document.getElementById('sheetOverlay').classList.add('open'); }
+function closeSheet() {
+  document.getElementById('sheetOverlay').classList.remove('open');
+  clearForm();
+}
+function closeSheetOutside(e) { if (e.target === document.getElementById('sheetOverlay')) closeSheet(); }
+function clearForm() {
+  ['fYT','fTitle','fDev','fSinger','fAlbum'].forEach(id => document.getElementById(id).value = '');
+  clearYT();
+}
+
+// ═══════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2300);
+}
+
+// ═══════════════════════════════════════
+// PWA INSTALL
+// ═══════════════════════════════════════
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredInstall = e;
+  document.getElementById('installBanner').classList.add('visible');
+});
+
+function installApp() {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(() => {
+    deferredInstall = null;
+    document.getElementById('installBanner').classList.remove('visible');
+  });
+}
+
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('visible');
+}
+
+window.addEventListener('appinstalled', () => {
+  showToast('App installed! 🎉 Open from your home screen');
+  document.getElementById('installBanner').classList.remove('visible');
+});
+
+// ═══════════════════════════════════════
+// START
+// ═══════════════════════════════════════
+init();
+</script>
+</body>
+</html>
